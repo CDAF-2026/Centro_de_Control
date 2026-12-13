@@ -2967,10 +2967,10 @@ optimizada).
 Sin tope de gasto en OpenAI durante el primer mes (Laura). Al cerrarlo, sumar `agente_mensaje.costo_usd`
 (el costo de cada respuesta, clasificación incluida) y revisarlo con ella. Fases 2–4 del plan, después.
 
-## 🟢 Preinscripciones en academias (13-dic-2026, pedido del club · construido, SIN publicar)
+## 🟢 Preinscripciones en academias (13-dic-2026, pedido del club · PUBLICADO ese día, commit `aa735ad`)
 El club pregunta por un Google Forms («RENOVACION DE CUPO 2027») quién sigue el próximo semestre. Laura pidió
 verlo en la plataforma: la etiqueta **«Preinscrito»** por niño. Diseñado el 11-dic, construido el 13-dic
-(«Sí, construye»). **En local, sin commit: falta su visto bueno para publicar y conectar la lectura de la hoja.**
+(«Sí, construye») y **publicado el mismo día** («Sí, publícalas»). **Falta conectar la lectura de la hoja** (abajo).
 
 | Dónde | Qué |
 |---|---|
@@ -3029,8 +3029,11 @@ si el formulario dice NO, la etiqueta es roja **«No continúa»** · el nombre 
     tenis cruza sola en la siguiente revisión. No descartarla.
 - Pruebas: `tests/preinscripciones.test.tsx` (23: la regla en simulacro, las pantallas, los permisos y la ruta)
   y `tests/academias-exportar.test.ts` (+2). Permisos por rol con `roles.mjs` (sesiones simuladas, revertido).
-- ⏳ **Falta**: visto bueno de Laura, publicar, poner `PREINSCRIPCIONES_SECRET` en Vercel, y que Laura instale
-  el script en su Google (4 pasos, escritos en el encabezado del `.gs`). Verlo en el navegador con su sesión.
+- ⏳ **Falta (lo hace Laura, se le dieron los pasos el 13-dic)**: poner `PREINSCRIPCIONES_SECRET` en Vercel y
+  redesplegar (el MCP de Vercel no llega al equipo del club), y después instalar el script en su Google. Hasta
+  entonces la ruta responde 503 «Sin configurar» y la pantalla dice cuándo fue la última revisión (la carga a
+  mano del 13-dic). Verificado tras publicar: despliegue en verde, `/login` 200, la pantalla nueva redirige a
+  login y la ruta responde 503. Nadie la ha visto aún con sesión real.
 
 ## Pendientes conocidos
 
@@ -3136,8 +3139,8 @@ de ejemplo en gris por hoja; sin ids internos salvo una columna "Ref. interna").
     todas esas horas. ✅ **Bloqueado ese mismo día** (migración `20261110110000`): un turno de una jornada
     anterior ya no se puede cerrar desde la pantalla. **Los seis de arriba siguen sin corregir**: los
     arregla el superadministrador, uno por uno, preguntando la hora real de salida.
-21. **Preinscripciones (13-dic-2026): publicar y conectar la hoja.** Construido en local. Falta el visto bueno
-    de Laura, el secreto en Vercel y que ella instale el script de Google que envía la hoja cada 4 horas. En
+21. **Preinscripciones (13-dic-2026): conectar la hoja.** Publicado (`aa735ad`). Falta que Laura ponga el secreto
+    en Vercel, redespliegue e instale el script de Google que envía la hoja cada 4 horas. En
     «Por revisar» queda 1 respuesta: Agustín Santa Bonilla (m1931, ficha 428), ya creado pero sin academia: falta
     que el club diga en cuál se matricula, y sus datos (documento, nacimiento). Ver "🟢 Preinscripciones en academias".
 22. **Dos niños matriculados sin ningún día** (visto el 13-dic-2026, Academia Recreativa Tenis): Gabriela Cardona
