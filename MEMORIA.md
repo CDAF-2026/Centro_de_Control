@@ -3029,11 +3029,15 @@ si el formulario dice NO, la etiqueta es roja **«No continúa»** · el nombre 
     tenis cruza sola en la siguiente revisión. No descartarla.
 - Pruebas: `tests/preinscripciones.test.tsx` (23: la regla en simulacro, las pantallas, los permisos y la ruta)
   y `tests/academias-exportar.test.ts` (+2). Permisos por rol con `roles.mjs` (sesiones simuladas, revertido).
-- ⏳ **Falta (lo hace Laura, se le dieron los pasos el 13-dic)**: poner `PREINSCRIPCIONES_SECRET` en Vercel y
-  redesplegar (el MCP de Vercel no llega al equipo del club), y después instalar el script en su Google. Hasta
-  entonces la ruta responde 503 «Sin configurar» y la pantalla dice cuándo fue la última revisión (la carga a
-  mano del 13-dic). Verificado tras publicar: despliegue en verde, `/login` 200, la pantalla nueva redirige a
-  login y la ruta responde 503. Nadie la ha visto aún con sesión real.
+- ✅ **Conectado el 13-dic-2026**: Laura puso la clave en Vercel e instaló el script en su Google; su ejecución de
+  las 12:52 p. m. llegó a producción (36 respuestas, 35 marcadas, 1 por revisar) y `revisada_el` cambió. Desde ahí
+  corre sola cada 4 horas. Tropiezos de ese día, por si se repiten: (a) una variable nueva en Vercel no sirve
+  hasta redesplegar (la ruta respondía 503); (b) la clave pegada a mano no coincidía (401) — se resolvió copiándola
+  al portapapeles con `grep '^PREINSCRIPCIONES_SECRET=' .env | cut -d= -f2 | tr -d '\n' | pbcopy`; (c) un
+  redespliegue sin cambios de código falló en Vercel y el reintento pasó.
+  ⚠️ **Al abrir la temporada siguiente** hay que cambiar `HOJA_ID` en el script de Laura por la hoja nueva: la ruta
+  rechaza (409) una hoja que no sea la de la temporada abierta. Si la hoja deja de llegar, Google le avisa a Laura
+  por correo y la pantalla lo muestra en ámbar a las 8 horas. Nadie ha visto las pantallas con sesión real aún.
 
 ## Pendientes conocidos
 
@@ -3139,10 +3143,9 @@ de ejemplo en gris por hoja; sin ids internos salvo una columna "Ref. interna").
     todas esas horas. ✅ **Bloqueado ese mismo día** (migración `20261110110000`): un turno de una jornada
     anterior ya no se puede cerrar desde la pantalla. **Los seis de arriba siguen sin corregir**: los
     arregla el superadministrador, uno por uno, preguntando la hora real de salida.
-21. **Preinscripciones (13-dic-2026): conectar la hoja.** Publicado (`aa735ad`). Falta que Laura ponga el secreto
-    en Vercel, redespliegue e instale el script de Google que envía la hoja cada 4 horas. En
-    «Por revisar» queda 1 respuesta: Agustín Santa Bonilla (m1931, ficha 428), ya creado pero sin academia: falta
-    que el club diga en cuál se matricula, y sus datos (documento, nacimiento). Ver "🟢 Preinscripciones en academias".
+21. **Preinscripciones (13-dic-2026): publicadas y conectadas.** Queda 1 respuesta en «Por revisar»: Agustín
+    Santa Bonilla (m1931, ficha 428), creado sin academia: falta que el club diga en cuál se matricula, y sus
+    datos (documento, nacimiento). Y que Laura revise las pantallas con su sesión.
 22. **Dos niños matriculados sin ningún día** (visto el 13-dic-2026, Academia Recreativa Tenis): Gabriela Cardona
     (inscripción 275, del 26-nov) y Tomás Salazar (279, del 11-dic). Ponerlos en su clase o retirarlos; mientras
     tanto falla la prueba "nadie queda matriculado sin ninguna clase".
