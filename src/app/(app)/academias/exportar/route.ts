@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { diaIso, fechaLarga } from "@/lib/fecha";
 import { mapaNombresStaff } from "@/lib/staff";
 import { excelInscritos } from "./excel";
+import { temporadaAbierta } from "@/lib/preinscripciones";
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +27,36 @@ export async function GET() {
   if (error) return new Response(`No se pudo armar el Excel: ${error.message}`, { status: 500 });
   if (!academias?.length) return new Response("No se pudo armar el Excel: no se leyó ninguna academia.", { status: 500 });
 
-  const [respuestas, nombres] = await Promise.all([
+  const [respuestas, nombres, temporada] = await Promise.all([
     Promise.all(academias.map((a) => supabase.rpc("academia_matricula", { p_academia: a.id }))),
     mapaNombresStaff(),
+    temporadaAbierta(supabase),
   ]);
   const fallo = respuestas.find((r) => r.error)?.error;
   if (fallo) return new Response(`No se pudo armar el Excel: ${fallo.message}`, { status: 500 });
   // `mapaNombresStaff` no avisa si falla: sin esto saldrían todos "sin nombre".
   if (nombres.size === 0) return new Response("No se pudo armar el Excel: no se leyeron los entrenadores.", { status: 500 });
+
+  // Preinscripciones de la temporada abierta (si hay). Son menos de 200 marcas;
+  // se piden paginadas igual, para que el tope de 1.000 filas nunca recorte en silencio.
+  const marcas = new Map<number, string>();
+  if (temporada) {
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error: errorMarcas } = await supabase
+        .from("preinscripcion")
+        .select("inscripcion_id, estado")
+        .eq("temporada_id", temporada.id)
+        .order("id")
+        .range(desde, desde + 999);
+      if (errorMarcas) return new Response(`No se pudo armar el Excel: ${errorMarcas.message}`, { status: 500 });
+      for (const p of data ?? []) marcas.set(p.inscripcion_id, p.estado);
+      if ((data ?? []).length < 1000) break;
+    }
+  }
+  const preinscrito = (inscripcionId: number) => {
+    const e = marcas.get(inscripcionId);
+    return e === "preinscrito" ? "Sí" : e === "no_continua" ? "No continúa" : "No";
+  };
 
   const matriculas = academias.flatMap((a, i) =>
     (respuestas[i].data ?? []).map((m) => ({
@@ -43,6 +66,7 @@ export async function GET() {
       academia: a.nombre,
       deporte: a.deporte,
       clases: m.clases,
+      preinscrito: preinscrito(m.inscripcion_id),
     })),
   );
 
@@ -52,6 +76,7 @@ export async function GET() {
     rotulo: `Corte del ${fechaLarga(ahora)} de ${hoy.slice(0, 4)}`,
     matriculas,
     nombres,
+    temporada: temporada?.nombre ?? null,
   });
 
   return new Response(new Uint8Array(archivo), {

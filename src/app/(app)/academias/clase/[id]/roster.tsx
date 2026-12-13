@@ -14,6 +14,8 @@ import {
   datosDelNino,
   type NinoInfo,
 } from "../../actions";
+import type { EstadoPreinscripcion } from "@/lib/preinscripciones";
+import { PreinscripcionChip } from "../../preinscripcion-chip";
 
 export type NinoEnClase = {
   inscripcionId: number;
@@ -25,6 +27,8 @@ export type NinoEnClase = {
   categoria: string;
   /** Cuántas OTRAS clases tiene a la semana. 0 = este es su único día. */
   otrasClases: number;
+  /** Null = no hay temporada de preinscripciones abierta: no se pinta nada. */
+  preinscripcion: EstadoPreinscripcion | null;
 };
 export type ClaseOpcion = { id: number; etiqueta: string };
 export type AcademiaOpcion = { id: number; nombre: string; categoria: string };
@@ -163,9 +167,19 @@ export function RosterClase({
               <li key={n.inscripcionId} className="border-t border-[#f0f3f3] px-4 py-3 first:border-t-0">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <Link href={`/clientes/${n.clienteId}`} className="text-sm font-semibold hover:underline">
-                      {n.nombre}
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/clientes/${n.clienteId}`} className="text-sm font-semibold hover:underline">
+                        {n.nombre}
+                      </Link>
+                      {n.preinscripcion && (
+                        <PreinscripcionChip
+                          inscripcionId={n.inscripcionId}
+                          estado={n.preinscripcion}
+                          nombre={n.nombre}
+                          puedeEditar={puedeEditar}
+                        />
+                      )}
+                    </div>
                     <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-2 text-xs">
                       {n.edad != null && <span className="tabular-nums">{n.edad} años</span>}
                       {puedeEditar ? (

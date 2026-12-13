@@ -18,6 +18,8 @@ import {
   DEPORTE_NOMBRE,
 } from "./ui";
 import { PausaAcademias } from "./pausa";
+import { temporadaAbierta } from "@/lib/preinscripciones";
+import { PreinscripcionAvance } from "./preinscripcion-avance";
 
 /**
  * El planeador de la semana, POR PROFESOR (rediseño 23-sep-2026, opción C):
@@ -47,6 +49,7 @@ export default async function AcademiasPage({
     pausa,
     { data: matriculados },
     { data: reglasAcademia },
+    temporada,
   ] = await Promise.all([
     supabase.rpc("planeador_semana", { p_deporte: deporte }),
     supabase
@@ -67,7 +70,29 @@ export default async function AcademiasPage({
       .select("profesor_id")
       .eq("activo", true)
       .eq("concepto", "academia"),
+    temporadaAbierta(supabase),
   ]);
+  // Preinscripciones: el avance del deporte en pantalla y lo que falta por revisar.
+  const [{ data: avance }, { count: porRevisar }] = temporada
+    ? await Promise.all([
+        supabase.rpc("preinscripcion_resumen"),
+        supabase
+          .from("preinscripcion_respuesta")
+          .select("id", { count: "exact", head: true })
+          .eq("temporada_id", temporada.id)
+          .eq("estado", "por_revisar"),
+      ])
+    : [{ data: null }, { count: null }];
+  const pre = (avance ?? [])
+    .filter((f) => f.deporte === deporte)
+    .reduce(
+      (t, f) => ({
+        inscritos: t.inscritos + f.inscritos,
+        preinscritos: t.preinscritos + f.preinscritos,
+        noContinua: t.noContinua + f.no_continua,
+      }),
+      { inscritos: 0, preinscritos: 0, noContinua: 0 },
+    );
   const ninosPorAcademia = new Map<number, number>();
   for (const i of matriculados ?? [])
     ninosPorAcademia.set(
@@ -162,6 +187,17 @@ export default async function AcademiasPage({
           pausaDesde={pausa ? fechaCorta(pausa.desde) : null}
           hoy={hoy}
           puedePausar={puedePausarAcademias(profile.role)}
+        />
+      )}
+
+      {temporada && pre.inscritos > 0 && (
+        <PreinscripcionAvance
+          temporada={temporada}
+          titulo={`Preinscripciones de ${DEPORTE_NOMBRE[deporte].toLowerCase()}`}
+          inscritos={pre.inscritos}
+          preinscritos={pre.preinscritos}
+          noContinua={pre.noContinua}
+          porRevisar={porRevisar ?? 0}
         />
       )}
 

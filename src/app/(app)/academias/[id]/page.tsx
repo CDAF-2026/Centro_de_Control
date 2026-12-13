@@ -11,6 +11,8 @@ import { ListaEsperaForm } from "./lista-espera-form";
 import { EliminarAcademiaButton } from "./eliminar-academia-button";
 import { DIA_CORTO, DIA_LARGO, coloresDeProfesores } from "../ui";
 import { MatriculaTabla, type FilaMatricula } from "./matricula-tabla";
+import { temporadaAbierta, preinscripcionesDe } from "@/lib/preinscripciones";
+import { PreinscripcionAvance } from "../preinscripcion-avance";
 
 
 /**
@@ -27,7 +29,7 @@ export default async function AcademiaDetallePage({ params }: { params: Promise<
   const { data: a } = await supabase.from("academias").select("*").eq("id", academiaId).single();
   if (!a) notFound();
 
-  const [{ data: matricula }, { data: listaEspera }, { data: retirados }, nombres] =
+  const [{ data: matricula }, { data: listaEspera }, { data: retirados }, nombres, temporada] =
     await Promise.all([
       supabase.rpc("academia_matricula", { p_academia: academiaId }),
       supabase
@@ -43,10 +45,15 @@ export default async function AcademiaDetallePage({ params }: { params: Promise<
         .order("retirada_el", { ascending: false })
         .limit(20),
       mapaNombresStaff(),
+      temporadaAbierta(supabase),
     ]);
   const docentes = await docentesConDeporte();
 
   const ninos = matricula ?? [];
+  // Preinscripciones: solo si hay una temporada abierta. Sin marca = sin preinscribir.
+  const marcas = temporada
+    ? await preinscripcionesDe(supabase, temporada.id, ninos.map((n) => n.inscripcion_id))
+    : new Map();
   const venidas = ninos.reduce((n, x) => n + x.n_clases, 0);
   // Un niño matriculado sin ningún día no viene a nada, y desde la matrícula no
   // se ve solo: por eso se cuenta aparte en vez de esconderlo en la lista.
@@ -62,6 +69,7 @@ export default async function AcademiaDetallePage({ params }: { params: Promise<
     nombre: n.nombre,
     edad: n.edad,
     desde: n.desde,
+    preinscripcion: marcas.get(n.inscripcion_id) ?? "sin",
     clases: n.clases.map((c) => {
       const col = (c.profesorId && color.get(c.profesorId)) || { c: "#5f7079", s: "#eef1f2" };
       return {
@@ -133,6 +141,16 @@ export default async function AcademiaDetallePage({ params }: { params: Promise<
         <Reparto titulo="Por edad" filas={porEdad} total={ninos.length} />
       </section>
 
+      {temporada && ninos.length > 0 && (
+        <PreinscripcionAvance
+          temporada={temporada}
+          inscritos={ninos.length}
+          preinscritos={filas.filter((f) => f.preinscripcion === "preinscrito").length}
+          noContinua={filas.filter((f) => f.preinscripcion === "no_continua").length}
+          porRevisar={null}
+        />
+      )}
+
       <section className="space-y-3">
         <h2 className="font-heading text-base font-bold uppercase">Matrícula</h2>
         {ninos.length === 0 ? (
@@ -140,7 +158,7 @@ export default async function AcademiaDetallePage({ params }: { params: Promise<
             Esta academia todavía no tiene niños matriculados.
           </p>
         ) : (
-          <MatriculaTabla filas={filas} />
+          <MatriculaTabla filas={filas} conPreinscripcion={!!temporada} puedeMarcar={puedeGestionar} />
         )}
       </section>
 

@@ -860,6 +860,68 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["academia_pausa"]["Insert"]>;
         Relationships: [];
       };
+      /** Un semestre de preinscripciones. UNA abierta a la vez (`cerrada_el` null). */
+      preinscripcion_temporada: {
+        Row: {
+          id: number;
+          nombre: string;
+          /** Id de la hoja de respuestas de Google (entre /d/ y /edit). */
+          hoja_id: string | null;
+          abierta_el: string;
+          abierta_por: string | null;
+          cerrada_el: string | null;
+          /** Última lectura BUENA de la hoja. */
+          revisada_el: string | null;
+          /** Último fallo al leerla; null si la última lectura fue buena. */
+          revision_error: string | null;
+        };
+        Insert: { id?: number; nombre: string; hoja_id?: string | null; abierta_por?: string | null };
+        Update: Partial<Database["public"]["Tables"]["preinscripcion_temporada"]["Insert"]>;
+        Relationships: [];
+      };
+      /** Cada deportista de cada respuesta del formulario. `por_revisar` = la bandeja. */
+      preinscripcion_respuesta: {
+        Row: {
+          id: number;
+          temporada_id: number;
+          clave: string;
+          marca_temporal: string | null;
+          acudiente: string | null;
+          deportista: string;
+          deporte: Deporte | null;
+          respuesta: string | null;
+          continua: boolean;
+          /** aplicada · por_revisar · descartada */
+          estado: string;
+          /** sin_cruce · varios · deporte */
+          motivo: string | null;
+          miembro_id: number | null;
+          resuelta_por: string | null;
+          resuelta_el: string | null;
+          created_at: string;
+        };
+        Insert: { id?: number; temporada_id: number; clave: string; deportista: string; continua: boolean };
+        Update: Partial<Database["public"]["Tables"]["preinscripcion_respuesta"]["Insert"]>;
+        Relationships: [];
+      };
+      /** La marca por inscripción y temporada. Se escribe SOLO por función. */
+      preinscripcion: {
+        Row: {
+          id: number;
+          temporada_id: number;
+          inscripcion_id: number;
+          /** preinscrito · no_continua · sin (quitada a mano). Sin fila = sin preinscribir. */
+          estado: string;
+          /** formulario · manual */
+          origen: string;
+          respuesta_id: number | null;
+          marcada_por: string | null;
+          marcada_el: string;
+        };
+        Insert: { id?: number; temporada_id: number; inscripcion_id: number; estado: string; origen: string };
+        Update: Partial<Database["public"]["Tables"]["preinscripcion"]["Insert"]>;
+        Relationships: [];
+      };
       inscripcion_clase: {
         Row: { id: number; inscripcion_id: number; clase_id: number; desde: string; created_at: string };
         Insert: { id?: number; inscripcion_id: number; clase_id: number; desde?: string; created_at?: string };
@@ -1942,6 +2004,58 @@ export type Database = {
       cafeteria_pedido_estado: {
         Args: { p_pedido: number; p_estado: string };
         Returns: string;
+      };
+      /** Marca a mano la preinscripción de una inscripción (preinscrito · no_continua · sin).
+       *  Solo quien edita academias. Devuelve el estado que tenía. */
+      preinscripcion_marcar: {
+        Args: { p_inscripcion: number; p_estado: string };
+        Returns: string;
+      };
+      /** Resuelve una respuesta de la bandeja: a qué inscripción corresponde, o null = descartarla. */
+      preinscripcion_resolver: {
+        Args: { p_respuesta: number; p_inscripcion: number | null };
+        Returns: undefined;
+      };
+      /** Abre la temporada siguiente y cierra la actual. Solo el superadministrador. */
+      preinscripcion_temporada_abrir: {
+        Args: { p_nombre: string; p_hoja: string };
+        Returns: number;
+      };
+      /** La bandeja «Por revisar» de la temporada abierta, con los niños que se parecen. */
+      preinscripcion_por_revisar: {
+        Args: Record<string, never>;
+        Returns: {
+          id: number;
+          marca_temporal: string | null;
+          acudiente: string | null;
+          deportista: string;
+          deporte: Deporte | null;
+          continua: boolean;
+          motivo: string | null;
+          candidatos: { inscripcionId: number; nombre: string; academia: string }[];
+        }[];
+      };
+      /** Avance de la temporada abierta por academia. */
+      preinscripcion_resumen: {
+        Args: Record<string, never>;
+        Returns: {
+          academia_id: number;
+          academia: string;
+          deporte: Deporte;
+          inscritos: number;
+          preinscritos: number;
+          no_continua: number;
+        }[];
+      };
+      /** Recibe la hoja del formulario (filas tal cual) y cruza. Solo service_role. */
+      preinscripcion_procesar: {
+        Args: { p_valores: Json; p_simulacro?: boolean };
+        Returns: Json;
+      };
+      /** Deja escrito que la lectura de la hoja falló. Solo service_role. */
+      preinscripcion_fallo: {
+        Args: { p_error: string };
+        Returns: undefined;
       };
       /** Quita la factura de su evento. Falla si el evento ya está cerrado. */
       evento_soltar_factura: {

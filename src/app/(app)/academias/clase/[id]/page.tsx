@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { DIA_LARGO, hhmm, horaFin, duracionTexto, coloresDeProfesores } from "../../ui";
 import { docentesConDeporte, opcionesParaDeporte } from "@/lib/staff";
 import { RosterClase, type NinoEnClase, type ClaseOpcion, type AcademiaOpcion } from "./roster";
+import { temporadaAbierta, preinscripcionesDe } from "@/lib/preinscripciones";
 
 /**
  * La ficha de una clase del planeador. Aquí pasa la operación del día a día:
@@ -28,13 +29,17 @@ export default async function ClasePage({ params }: { params: Promise<{ id: stri
     .maybeSingle();
   if (!clase) notFound();
 
-  const [{ data: roster }, { data: todas }, { data: academias }, nombres, docentes] = await Promise.all([
+  const [{ data: roster }, { data: todas }, { data: academias }, nombres, docentes, temporada] = await Promise.all([
     supabase.rpc("clase_semanal_roster", { p_clase: claseId }),
     supabase.rpc("planeador_semana", { p_deporte: clase.deporte }),
     supabase.from("academias").select("id, nombre, categoria, deporte").eq("deporte", clase.deporte).eq("activa", true).order("categoria"),
     mapaNombresStaff(),
     docentesConDeporte(),
+    temporadaAbierta(supabase),
   ]);
+  const marcas = temporada
+    ? await preinscripcionesDe(supabase, temporada.id, (roster ?? []).map((n) => n.inscripcion_id))
+    : new Map();
 
   const ninos: NinoEnClase[] = (roster ?? []).map((n) => ({
     inscripcionId: n.inscripcion_id,
@@ -45,6 +50,7 @@ export default async function ClasePage({ params }: { params: Promise<{ id: stri
     academiaId: n.academia_id,
     categoria: n.categoria,
     otrasClases: n.otras_clases,
+    preinscripcion: temporada ? marcas.get(n.inscripcion_id) ?? "sin" : null,
   }));
 
   // A dónde se puede mover un niño: cualquier otra clase del planeador. No se

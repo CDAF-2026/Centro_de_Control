@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
 import { createAcademiaSchema } from "@/lib/validations/academia";
 import { fechaCorta, PUEDE_PAUSAR_ACADEMIAS } from "@/lib/academias";
+import { ESTADO_PREINSCRIPCION, PUEDE_ABRIR_TEMPORADA, idDeHoja, type EstadoPreinscripcion } from "@/lib/preinscripciones";
 import type { AppRole } from "@/lib/database.types";
 
 // Una sola puerta, derivada de la matriz. Inscribir a alguien ES editar la
@@ -514,4 +515,71 @@ export async function reactivarAcademias(): Promise<AcademiaFormState> {
   refrescar();
   revalidatePath("/cierre", "layout");
   return { ok: "Academias activas otra vez. Desde hoy se piden los cierres." };
+}
+
+// ─────────────────────────────────────────────────────────────
+// Preinscripciones (dic-2026): quién sigue el semestre que viene
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Marca a mano la preinscripción de un niño (un clic en su etiqueta).
+ * La escritura va por función: la tabla no tiene permiso de escritura para nadie,
+ * y la función valida el rol por dentro y deja el rastro en la bitácora.
+ */
+export async function marcarPreinscripcion(
+  inscripcionId: number,
+  estado: EstadoPreinscripcion,
+): Promise<AcademiaFormState> {
+  await requireRole(EDITA);
+  if (!Number.isInteger(inscripcionId) || !(estado in ESTADO_PREINSCRIPCION)) return { error: "Dato inválido." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("preinscripcion_marcar", { p_inscripcion: inscripcionId, p_estado: estado });
+  if (error) return { error: error.message };
+  refrescar();
+  return { ok: ESTADO_PREINSCRIPCION[estado] };
+}
+
+/**
+ * Resuelve una respuesta de la bandeja «Por revisar»: a qué niño inscrito
+ * corresponde, o `null` para descartarla (no es de las academias).
+ */
+export async function resolverPreinscripcion(
+  respuestaId: number,
+  inscripcionId: number | null,
+): Promise<AcademiaFormState> {
+  await requireRole(EDITA);
+  if (!Number.isInteger(respuestaId) || (inscripcionId !== null && !Number.isInteger(inscripcionId))) {
+    return { error: "Dato inválido." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("preinscripcion_resolver", {
+    p_respuesta: respuestaId,
+    p_inscripcion: inscripcionId,
+  });
+  if (error) return { error: error.message };
+  refrescar();
+  return { ok: inscripcionId === null ? "Respuesta descartada." : "Listo: quedó marcado." };
+}
+
+/**
+ * Abre la temporada siguiente. Cierra la actual (sus marcas quedan de historial)
+ * y la nueva arranca de cero. Solo el superadministrador.
+ */
+export async function abrirTemporadaPreinscripcion(
+  _prev: AcademiaFormState,
+  formData: FormData,
+): Promise<AcademiaFormState> {
+  await requireRole([...PUEDE_ABRIR_TEMPORADA]);
+  const nombre = String(formData.get("nombre") ?? "").trim();
+  const enlace = String(formData.get("hoja") ?? "").trim();
+  if (!nombre) return { error: "Ponle un nombre a la temporada, por ejemplo «Segundo semestre 2027»." };
+  const hoja = enlace ? idDeHoja(enlace) : null;
+  if (enlace && !hoja) return { error: "Ese enlace no es de una hoja de Google. Pega el enlace completo de la hoja de respuestas." };
+  if (formData.get("confirmo") !== "si") return { error: "Marca la casilla para confirmar." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("preinscripcion_temporada_abrir", { p_nombre: nombre, p_hoja: hoja ?? "" });
+  if (error) return { error: error.message };
+  refrescar();
+  return { ok: `Temporada «${nombre}» abierta. Las marcas arrancan de cero.` };
 }

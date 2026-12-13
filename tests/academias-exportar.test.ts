@@ -23,6 +23,8 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/staff", () => ({ mapaNombresStaff: async () => h.nombres }));
+// Sin temporada de preinscripciones abierta: la ruta arma el archivo de siempre.
+vi.mock("@/lib/preinscripciones", () => ({ temporadaAbierta: async () => null }));
 
 const ANA = "11111111-1111-1111-1111-111111111111";
 const BETO = "22222222-2222-2222-2222-222222222222";
@@ -108,6 +110,30 @@ describe("el Excel de inscritos por profesor", () => {
     const libro = await armar([matricula(1, "Sola, Ana", [])]);
     expect(filas(libro.getWorksheet("Sin entrenador")!)[0]).toEqual(["Sola, Ana", 10, "Academia Recreativa Tenis", "Sin ningún día"]);
     expect(filas(libro.getWorksheet("Resumen")!)[0]).toEqual(["Sin entrenador asignado", "—", 0, 1]);
+  });
+
+  it("con una temporada de preinscripciones abierta suma la columna «Preinscrito»", async () => {
+    const libro = await abrir(
+      await excelInscritos({
+        rotulo: "Corte",
+        nombres: NOMBRES,
+        temporada: "Primer semestre 2027",
+        matriculas: [
+          matricula(1, "Ruiz, Ana", [clase(1, ANA, 1, "16:00")], { preinscrito: "Sí" }),
+          matricula(2, "Soto, Luis", [clase(1, ANA, 1, "16:00")], { preinscrito: "No continúa" }),
+          matricula(3, "Vega, Mar", [clase(1, ANA, 1, "16:00")]),
+        ],
+      }),
+    );
+    const hoja = libro.getWorksheet("Ana Ruiz")!;
+    expect(String(hoja.getRow(4).getCell(5).value)).toBe("Preinscrito · Primer semestre 2027");
+    expect(filas(hoja).map((f) => f[4])).toEqual(["Sí", "No continúa", "No"]);
+    expect(String(hoja.getRow(2).getCell(1).value)).toContain("1 preinscrito");
+  });
+
+  it("sin temporada abierta el archivo no trae esa columna", async () => {
+    const libro = await armar([matricula(1, "Ruiz, Ana", [clase(1, ANA, 1, "16:00")])]);
+    expect(libro.getWorksheet("Ana Ruiz")!.getRow(4).getCell(5).value).toBeNull();
   });
 
   it("si todos tienen profesor no aparece la hoja de sin profesor", async () => {

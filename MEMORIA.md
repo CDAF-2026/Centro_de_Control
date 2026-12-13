@@ -2967,6 +2967,71 @@ optimizada).
 Sin tope de gasto en OpenAI durante el primer mes (Laura). Al cerrarlo, sumar `agente_mensaje.costo_usd`
 (el costo de cada respuesta, clasificación incluida) y revisarlo con ella. Fases 2–4 del plan, después.
 
+## 🟢 Preinscripciones en academias (13-dic-2026, pedido del club · construido, SIN publicar)
+El club pregunta por un Google Forms («RENOVACION DE CUPO 2027») quién sigue el próximo semestre. Laura pidió
+verlo en la plataforma: la etiqueta **«Preinscrito»** por niño. Diseñado el 11-dic, construido el 13-dic
+(«Sí, construye»). **En local, sin commit: falta su visto bueno para publicar y conectar la lectura de la hoja.**
+
+| Dónde | Qué |
+|---|---|
+| `/academias` | Franja «Preinscripciones de tenis/pádel»: cuántos van, barra, cuándo se revisó la hoja y cuántas respuestas hay por revisar |
+| `/academias/[id]` | Columna **Preinscripción** en la matrícula (un clic marca o quita), contador con barra y filtro Todos / Preinscritos / Sin preinscribir |
+| `/academias/clase/[id]` | La misma etiqueta junto a cada niño de la lista |
+| `/academias/preinscripciones` | Avance por academia, la bandeja **«Por revisar»** y, solo para el superadministrador, «Abrir una temporada nueva» |
+| Excel de inscritos | Columna «Preinscrito · <temporada>»: Sí / No / No continúa |
+| `/api/preinscripciones/hoja` | Por donde LLEGA la hoja del formulario (sin sesión, con secreto) |
+
+**Decisiones de Laura:** la marca es **por niño y por deporte** (el formulario solo dice TENIS o PADEL) · marcan
+SA, coord. administrativo y coord. deportivo; **recepción solo ve** · va por **temporada** («Primer semestre
+2027», id 1): la siguiente la abre el superadministrador **con un botón, no por fecha**, arranca de cero y la
+anterior queda de historial · la hoja se revisa **sola cada 4 horas, sin botón «Actualizar ahora»**, y la
+pantalla dice cuándo fue la última revisión · **nunca se marca adivinando**: lo dudoso va a «Por revisar» ·
+si el formulario dice NO, la etiqueta es roja **«No continúa»** · el nombre de la etiqueta es «Preinscrito».
+
+- **Tablas** (migración `20261213100000`, aplicada y verificada): `preinscripcion_temporada` (una abierta a la
+  vez), `preinscripcion_respuesta` (una fila por deportista del formulario; estado `aplicada | por_revisar |
+  descartada`) y `preinscripcion` (la marca: temporada + inscripción, estado `preinscrito | no_continua | sin`,
+  origen `formulario | manual`). Sin marca = sin preinscribir.
+- 🔒 **Nadie escribe las tablas directo** (solo SELECT para SA, coordinaciones y recepción). Todo va por
+  funciones que validan el rol por dentro: `preinscripcion_marcar`, `preinscripcion_resolver`,
+  `preinscripcion_temporada_abrir` (solo SA), `preinscripcion_por_revisar`, `preinscripcion_resumen`.
+  Verificado simulando sesiones y revirtiendo: recepción lee y no marca; las dos coordinaciones marcan; nadie
+  inserta directo; profesor y Gestión de Eventos ven 0 filas; solo el SA abre temporada.
+- **La regla de cruce vive en la base, en UN sitio: `preinscripcion_procesar(p_valores, p_simulacro)`** (solo
+  service_role). Recibe la hoja tal cual (primera fila = títulos) y **busca las columnas por su TÍTULO**
+  (deportista, acudiente, academia, continuar); si falta una, falla diciéndolo. Una respuesta por deportista,
+  idempotente (misma marca temporal + nombre + deporte = la misma). Cruce por palabras del nombre, sin tildes
+  ni mayúsculas, **solo contra niños con inscripción activa en ese deporte**: nombre idéntico → marca; uno
+  contiene al otro con 2 palabras o más y hay UN solo candidato → marca; lo demás → «Por revisar» con su
+  motivo (`sin_cruce`, `varios`, `deporte`). Un nombre de una sola palabra no cruza con nadie.
+- **La marca puesta a mano manda**: el formulario nunca pisa una de origen `manual`.
+- **Mientras una respuesta esté en «Por revisar» se reintenta en cada revisión**: si inscriben al niño, cruza sola.
+- **Cómo llega la hoja (la hoja es de Sebastián Niño; Laura la ve como lectora):** no se publica ni se comparte
+  con una cuenta del sistema (tiene datos de menores). Un **script de Google** (`scripts/preinscripciones-apps-script.gs`)
+  que corre con la cuenta de Laura la lee cada 4 horas y la envía a `/api/preinscripciones/hoja` con el
+  encabezado `x-sync-secret` (= `PREINSCRIPCIONES_SECRET`). La ruta comprueba el secreto y que la hoja sea la
+  de la temporada abierta, y llama a `preinscripcion_procesar`; si falla, guarda el error
+  (`preinscripcion_fallo`) y la pantalla lo muestra en rojo. Sin revisión en más de 8 horas → aviso ámbar.
+  ⚠️ `/api/preinscripciones` está en `PUBLIC_PATHS` del middleware: es la única ruta de `/api` y entra sin sesión.
+- **Carga a mano** (mientras no esté el script): `npm run preinscripciones:cargar -- <hoja.csv>` (simulacro;
+  `-- --apply` escribe). Usa la misma función.
+- **Cargado el 13-dic-2026 con la hoja real**: 29 respuestas, **36 deportistas → 34 marcados solos, 2 por
+  revisar**: «Pero Moreno Gómez» (parece Pedro Moreno, niño demo m606 de la Recreativa Tenis) y «Agustín Santa
+  Bonilla» (hermano de Alicia, ficha 428; no está en academias). Ese día: Recreativa Tenis 28 de 130 ·
+  Competencia Tenis 1 de 14 · Recreativa Pádel 5 de 29 · Competencia Pádel 0 de 4.
+- ✅ **Las 2 por revisar, decididas por Laura el 13-dic-2026** (hechas en SQL a su nombre):
+  · «Pero Moreno Gómez» **es Pedro Moreno** (m606, inscripción 238): resuelta con `preinscripcion_resolver(72, 238)`;
+    Recreativa Tenis quedó en **29 de 130**. El formulario trae su apellido completo (Moreno Gómez) y su acudiente
+    real, Jorge Alberto Moreno Angel; la ficha demo (588) no se tocó.
+  · **Agustín Santa Bonilla sí es hermano de Alicia**: creado como miembro **1931** de la ficha 428, solo con el
+    nombre (sin documento ni fecha) y **SIN academia a propósito**: Laura pidió no matricularlo hasta que el club
+    confirme en cuál. Su respuesta (50) **se queda en «Por revisar»**: cuando lo inscriban en una academia de
+    tenis cruza sola en la siguiente revisión. No descartarla.
+- Pruebas: `tests/preinscripciones.test.tsx` (23: la regla en simulacro, las pantallas, los permisos y la ruta)
+  y `tests/academias-exportar.test.ts` (+2). Permisos por rol con `roles.mjs` (sesiones simuladas, revertido).
+- ⏳ **Falta**: visto bueno de Laura, publicar, poner `PREINSCRIPCIONES_SECRET` en Vercel, y que Laura instale
+  el script en su Google (4 pasos, escritos en el encabezado del `.gs`). Verlo en el navegador con su sesión.
+
 ## Pendientes conocidos
 
 ### 📌 Lista vigente (revisada con Laura el 30-sep-2026 — ESTA es la lista; lo de abajo es historia)
@@ -3071,6 +3136,15 @@ de ejemplo en gris por hoja; sin ids internos salvo una columna "Ref. interna").
     todas esas horas. ✅ **Bloqueado ese mismo día** (migración `20261110110000`): un turno de una jornada
     anterior ya no se puede cerrar desde la pantalla. **Los seis de arriba siguen sin corregir**: los
     arregla el superadministrador, uno por uno, preguntando la hora real de salida.
+21. **Preinscripciones (13-dic-2026): publicar y conectar la hoja.** Construido en local. Falta el visto bueno
+    de Laura, el secreto en Vercel y que ella instale el script de Google que envía la hoja cada 4 horas. En
+    «Por revisar» queda 1 respuesta: Agustín Santa Bonilla (m1931, ficha 428), ya creado pero sin academia: falta
+    que el club diga en cuál se matricula, y sus datos (documento, nacimiento). Ver "🟢 Preinscripciones en academias".
+22. **Dos niños matriculados sin ningún día** (visto el 13-dic-2026, Academia Recreativa Tenis): Gabriela Cardona
+    (inscripción 275, del 26-nov) y Tomás Salazar (279, del 11-dic). Ponerlos en su clase o retirarlos; mientras
+    tanto falla la prueba "nadie queda matriculado sin ninguna clase".
+23. **Paquete 63 (Carolina Alvares) descuadrado** (visto el 13-dic-2026): dice 9 clases consumidas y tiene 8
+    realizadas. Falla la prueba de `cobro-clase`. Revisar cuál descuento sobra.
 **Cerrados (no reabrir ni reproponer):** reglas de Yeison, Graciano, Cristian, Mauricio y Sebastián (todas
 aplicadas) · correos de los profesores (solo falta Juan Cruz, punto 8) · quién es Mauricio · importador de
 academias (tenis y pádel cargados) · academias de pádel · catálogo estándar de paquetes (30-sep) · Carlos es

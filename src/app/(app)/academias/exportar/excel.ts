@@ -25,6 +25,8 @@ export type MatriculaExcel = {
   academia: string;
   deporte: Deporte;
   clases: { id: number; dia: number; hora: string; profesorId: string | null }[];
+  /** "Sí" · "No" · "No continúa". Solo se usa si `temporada` viene. */
+  preinscrito?: string;
 };
 
 export type DatosExcelInscritos = {
@@ -32,9 +34,12 @@ export type DatosExcelInscritos = {
   rotulo: string;
   matriculas: MatriculaExcel[];
   nombres: Map<string, string>;
+  /** Nombre de la temporada de preinscripciones abierta ("Primer semestre 2027").
+   *  Sin temporada abierta, el archivo sale sin la columna «Preinscrito». */
+  temporada?: string | null;
 };
 
-type Alumno = { nombre: string; edad: number | null; academia: string; horario: string };
+type Alumno = { nombre: string; edad: number | null; academia: string; horario: string; preinscrito: string };
 type Profesor = {
   id: string;
   nombre: string;
@@ -63,15 +68,29 @@ function nombreHoja(nombre: string, usadas: Set<string>): string {
   return hoja;
 }
 
-function hojaDeAlumnos(libro: ExcelJS.Workbook, nombre: string, encabezadoHoja: string, rotulo: string, lista: Alumno[]) {
+function hojaDeAlumnos(
+  libro: ExcelJS.Workbook,
+  nombre: string,
+  encabezadoHoja: string,
+  rotulo: string,
+  lista: Alumno[],
+  temporada: string | null,
+) {
   const hoja = libro.addWorksheet(nombre);
-  titulo(hoja, encabezadoHoja, `${alumnos(lista.length)} · ${rotulo}`, COLUMNAS_ALUMNOS.length);
-  encabezado(hoja, COLUMNAS_ALUMNOS);
-  hoja.columns = [{ width: 36 }, { width: 7 }, { width: 28 }, { width: 44 }];
+  // Con temporada abierta se suma la columna «Preinscrito» al final.
+  const columnas = temporada ? [...COLUMNAS_ALUMNOS, `Preinscrito · ${temporada}`] : COLUMNAS_ALUMNOS;
+  const preinscritos = lista.filter((a) => a.preinscrito === "Sí").length;
+  const subtitulo = temporada
+    ? `${alumnos(lista.length)} · ${preinscritos} ${preinscritos === 1 ? "preinscrito" : "preinscritos"} · ${rotulo}`
+    : `${alumnos(lista.length)} · ${rotulo}`;
+  titulo(hoja, encabezadoHoja, subtitulo, columnas.length);
+  encabezado(hoja, columnas);
+  hoja.columns = [{ width: 36 }, { width: 7 }, { width: 28 }, { width: 44 }, ...(temporada ? [{ width: 26 }] : [])];
   // La lista de un profesor se imprime: que quepa a lo ancho de la hoja.
   hoja.pageSetup = { fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
   for (const a of [...lista].sort((x, y) => orden(x.nombre, y.nombre))) {
-    hoja.addRow([a.nombre, a.edad, a.academia, a.horario]).getCell(4).alignment = { wrapText: true, vertical: "top" };
+    const fila = temporada ? [a.nombre, a.edad, a.academia, a.horario, a.preinscrito] : [a.nombre, a.edad, a.academia, a.horario];
+    hoja.addRow(fila).getCell(4).alignment = { wrapText: true, vertical: "top" };
   }
 }
 
@@ -91,7 +110,7 @@ export async function excelInscritos(d: DatosExcelInscritos): Promise<Buffer> {
       suyas.set(c.profesorId, [...(suyas.get(c.profesorId) ?? []), c]);
     }
 
-    const base = { nombre: m.nombre, edad: m.edad, academia: m.academia };
+    const base = { nombre: m.nombre, edad: m.edad, academia: m.academia, preinscrito: m.preinscrito ?? "No" };
     // ⚠️ Matriculado y sin ningún día NO puede perderse: la suma de las hojas no
     // cuadraría con la matrícula y nadie sabría por qué. Hoy son 0.
     if (suyas.size === 0) sinProfesor.push({ ...base, horario: "Sin ningún día" });
@@ -149,10 +168,10 @@ export async function excelInscritos(d: DatosExcelInscritos): Promise<Buffer> {
   // ── Una pestaña por profesor ──────────────────────────────────────────────
   const usadas = new Set(["resumen"]);
   for (const p of profesores) {
-    hojaDeAlumnos(libro, nombreHoja(p.nombre, usadas), `Inscritos de ${p.nombre}`, d.rotulo, p.alumnos);
+    hojaDeAlumnos(libro, nombreHoja(p.nombre, usadas), `Inscritos de ${p.nombre}`, d.rotulo, p.alumnos, d.temporada ?? null);
   }
   if (sinProfesor.length) {
-    hojaDeAlumnos(libro, nombreHoja("Sin entrenador", usadas), "Matriculados sin entrenador", d.rotulo, sinProfesor);
+    hojaDeAlumnos(libro, nombreHoja("Sin entrenador", usadas), "Matriculados sin entrenador", d.rotulo, sinProfesor, d.temporada ?? null);
   }
 
   return Buffer.from(await libro.xlsx.writeBuffer());

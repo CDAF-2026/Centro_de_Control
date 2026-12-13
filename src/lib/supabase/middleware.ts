@@ -7,7 +7,9 @@ import type { Database } from "@/lib/database.types";
 // `/carta` es la carta de la cafetería que abre el QR del club (20-nov-2026):
 // también sin sesión. Lee y registra el pedido desde el servidor; el panel que la
 // administra es `/cafeteria`, que sí exige sesión.
-const PUBLIC_PATHS = ["/", "/login", "/styleguide", "/auth", "/registro", "/carta"];
+// `/api/preinscripciones` recibe la hoja del formulario de preinscripción (dic-2026):
+// la llama un script de Google, no una persona. Exige su secreto en cada llamada.
+const PUBLIC_PATHS = ["/", "/login", "/styleguide", "/auth", "/registro", "/carta", "/api/preinscripciones"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some(
