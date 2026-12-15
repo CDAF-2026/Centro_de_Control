@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { rolesForModule, can } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { docentesConDeporte, opcionesParaDeporte } from "@/lib/staff";
+import { docentesConDeporte, mapaNombresStaff, opcionesParaDeporte } from "@/lib/staff";
 import { pausaActual, fechaCorta, puedePausarAcademias } from "@/lib/academias";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +50,7 @@ export default async function AcademiasPage({
     { data: matriculados },
     { data: reglasAcademia },
     temporada,
+    nombresStaff,
   ] = await Promise.all([
     supabase.rpc("planeador_semana", { p_deporte: deporte }),
     supabase
@@ -71,6 +72,7 @@ export default async function AcademiasPage({
       .eq("activo", true)
       .eq("concepto", "academia"),
     temporadaAbierta(supabase),
+    mapaNombresStaff(),
   ]);
   // Preinscripciones: el avance del deporte en pantalla y lo que falta por revisar.
   const [{ data: avance }, { count: porRevisar }] = temporada
@@ -113,10 +115,12 @@ export default async function AcademiasPage({
     id: p.id,
     nombre: p.nombre,
   }));
-  // Si alguien tiene clases pero ya no sale como docente, igual necesita color y nombre.
+  // Si alguien tiene clases pero ya no sale como docente, igual necesita color y
+  // nombre: el nombre sale del directorio completo. Antes iba "—" fijo, y Camilo
+  // aparecía sin nombre aquí pero con nombre en su ficha (15-dic-2026).
   for (const c of cs)
     if (!profesores.some((p) => p.id === c.profesor_id))
-      profesores.push({ id: c.profesor_id, nombre: "—" });
+      profesores.push({ id: c.profesor_id, nombre: nombresStaff.get(c.profesor_id) ?? "—" });
   const color = coloresDeProfesores(profesores);
   const nombreDe = new Map(profesores.map((p) => [p.id, p.nombre]));
 

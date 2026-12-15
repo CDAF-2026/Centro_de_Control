@@ -146,7 +146,7 @@ export async function calcularLiquidacion(
     // Se traen TODOS y se filtra abajo por "tiene con qué pagársele", no por rol.
     // Ver `esDocente`. (Esta lectura directa de `profiles` es una de las
     // excepciones legítimas a la regla 9: /liquidacion es solo del SA.)
-    supabase.from("profiles").select("id, nombre, role").order("nombre"),
+    supabase.from("profiles").select("id, nombre, role, deportes").order("nombre"),
     supabase.from("profesor_compensacion").select("*"),
     supabase
       .from("profesor_regla")
@@ -202,9 +202,18 @@ export async function calcularLiquidacion(
    * La condición es aditiva a propósito: sigue entrando todo el que tenga rol
    * `profesor` aunque no tenga reglas, para que a quien le falte configurarlas le
    * salga $0 VISIBLE en vez de desaparecer del listado.
+   *
+   * Por lo mismo entra quien tenga deporte marcado o clases dictadas en el
+   * periodo: Camilo pasó de profesor a coordinador sin reglas configuradas y sus
+   * clases dejaron de verse aquí (15-dic-2026).
    */
-  const esDocente = (p: { id: string; role: string }) =>
-    p.role === "profesor" || reglasByProf.has(p.id) || compById.has(p.id);
+  const conClases = new Set(clases.map((c) => c.profesor_id));
+  const esDocente = (p: { id: string; role: string; deportes: string[] | null }) =>
+    p.role === "profesor" ||
+    (p.deportes ?? []).length > 0 ||
+    conClases.has(p.id) ||
+    reglasByProf.has(p.id) ||
+    compById.has(p.id);
   const docentes = (profesores ?? []).filter(esDocente);
 
   // Ranking mensual de clases para reglas de tope (comision_umbral): cuenta TODAS las

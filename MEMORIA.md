@@ -485,6 +485,13 @@ branded) · OpenAI (agente) · Integraciones: **Siigo** (ERP, dinero) y **EasyCa
     podían editar** (Laura lo notó con Leo, 24-sep-2026). Ahora sale si es profesor **o** tiene
     reglas **o** compensación vieja; a cualquier otro empleado se le ofrece plegado "¿Dicta clases?
     Configurar reglas de pago". Prueba: `tests/empleados-render.test.tsx`.
+  · **Cambiar el rol no puede borrar a quien dicta (Camilo Martinez, 15-dic-2026).** Pasó de profesor a
+    coordinador deportivo el 11-dic **sin reglas de pago**, así que dejó de cumplir las tres condiciones:
+    salió "—" en `/academias` (con 12 clases a la semana), se fue de los selectores y del filtro de
+    `/cierre`, y desapareció de la liquidación. El permiso de cerrar nunca se le rompió. Ahora también es
+    docente quien tenga **deporte marcado** (`profiles.deportes`) o **clases activas en el planeador**
+    (migración `20261215100000`); en `liquidacion.ts`, además, quien tenga clases dictadas en el periodo.
+    Sin reglas sale en $0 **visible**: falta que Laura diga cómo se le paga. Prueba: `tests/docentes.test.tsx`.
   · pickers → RPC **`staff_docentes(p_solo_activos)`** (migración 0061), que usan `profesoresActivos`
     y `profesoresParaFiltrar`. Va como función NUEVA y no como parámetro de `staff_directorio` para no
     hacer DROP+CREATE de una firma que ya usan cinco pantallas. SECURITY DEFINER porque
